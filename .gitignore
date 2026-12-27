@@ -1,0 +1,18 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.ppk
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Local tools and generated files
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+*.log
+*.tmp
+backups/
