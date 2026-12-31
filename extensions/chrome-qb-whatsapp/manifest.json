@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "QB WhatsApp Count",
+  "version": "1.0.0",
+  "description": "QB WhatsApp Count inside the toolbar icon, updated every two minutes.",
+  "permissions": [
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://n8n.rezzentech.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "QB WhatsApp Count",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png"
+    }
+  },
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}
