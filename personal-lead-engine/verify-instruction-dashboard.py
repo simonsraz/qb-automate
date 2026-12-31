@@ -1,0 +1,20 @@
+import json,subprocess,urllib.request,urllib.error,base64
+c=json.loads(subprocess.check_output(['docker','inspect','n8n-n8n-1']))[0];ip=next(v['IPAddress'] for v in c['NetworkSettings']['Networks'].values() if v.get('IPAddress'))
+def api(path,method='GET',body=None):
+ req=urllib.request.Request('http://'+ip+':5678/api/v1/'+path,method=method,data=json.dumps(body).encode() if body is not None else None,headers={'X-N8N-API-KEY':p['key'],'Content-Type':'application/json'})
+ with urllib.request.urlopen(req,timeout=90) as r:return json.load(r)
+js="const assert=require('assert');const render=new Function('$json',"+json.dumps(p['renderer'])+");const html=render({summary:{},settings:{EMAIL_SENDING_ENABLED:'true'},jobs:[{id:1,company:'<script>bad</script>',title:'Fixture',source_name:'Himalayas',url:'javascript:bad',contact_status:'pending_review',verification_status:'unverified',application_instructions:{status:'ready',route:'email',email_body:'Fixture application',missing_fields:[]}}],application_queue:[{id:1,application_route:'manual_application',title:'Fixture',company:'Fixture'}]})[0].json.body;assert(!html.includes('<script>bad</script>'));assert(!html.includes('href=\"javascript:'));assert(html.includes('Source: Himalayas'));assert(html.includes('Verification pending'));for(const m of html.matchAll(/<script>([\\s\\S]*?)<[/]script>/g))new Function(m[1]);console.log('Renderer source attribution, instruction readiness, explicit-email route, escaping and browser script syntax passed');"
+print(subprocess.check_output(['docker','exec','n8n-n8n-1','node','-e',js],text=True))
+w=api('workflows/BdQAHptMDjB3az4V');next(n for n in w['nodes'] if n['name']=='Render Job Progress')['parameters']['jsCode']=p['renderer']
+saved=api('workflows/'+w['id'],'PUT',{k:w[k] for k in ['name','nodes','connections','settings']});api('workflows/'+w['id']+'/activate','POST',{'versionId':saved['versionId']})
+access=json.loads(p['access']);auth='Basic '+base64.b64encode((access['username']+':'+access['password']).encode()).decode()
+url='https://n8n.rezzentech.com/webhook/personal-lead-engine'
+with urllib.request.urlopen(urllib.request.Request(url,headers={'Authorization':auth}),timeout=45) as r:
+ html=r.read().decode();assert r.status==200;assert r.headers.get('Cache-Control')=='no-store';assert 'OpenAI reads employer email instructions' in html;assert 'Synvora' in html;assert 'Source: Himalayas' in html
+print('Live authenticated dashboard200/no-store: OpenAI instructions, Synvora and source credits visible')
+pg=json.loads(subprocess.check_output(['docker','inspect','n8n-postgres-1']))[0];env=dict(v.split('=',1) for v in pg['Config']['Env'] if '=' in v)
+def sql(q,db='rezzen_ai'):return subprocess.check_output(['docker','exec','-i','n8n-postgres-1','psql','-U',env.get('POSTGRES_USER','postgres'),'-d',db,'-At','-v','ON_ERROR_STOP=1'],input=q,text=True)
+print(sql("SELECT json_build_object('sending_enabled',setting_value) FROM lead_engine_settings WHERE setting_key='EMAIL_SENDING_ENABLED';SELECT json_build_object('instruction_status',application_instructions->>'status','n',count(*)) FROM job_opportunities WHERE application_instructions IS NOT NULL GROUP BY application_instructions->>'status';SELECT json_build_object('posted_application_email_checks',status,'n',count(*)) FROM personal_published_email_checks GROUP BY status;SELECT json_build_object('email_status',status,'n',count(*)) FROM outreach_emails GROUP BY status;SELECT json_build_object('new_jobs_pending_evaluation',count(*)) FROM job_opportunities WHERE ai_status='pending';"))
+for wid in ['X3nAfaenpJ5zlQUk','WKHIIwTqDPaQ7Tzd','zCX8wd8IxbLxUWUc']:
+ print(sql("SELECT json_build_object('workflow',name,'active',active,'published',\"versionId\"=\"activeVersionId\") FROM workflow_entity WHERE id='"+wid+"'",env.get('POSTGRES_DB','n8n')))
+ print(sql("SELECT json_build_object('status',status,'started',\"startedAt\") FROM execution_entity WHERE \"workflowId\"='"+wid+"' ORDER BY id DESC LIMIT 1",env.get('POSTGRES_DB','n8n')))

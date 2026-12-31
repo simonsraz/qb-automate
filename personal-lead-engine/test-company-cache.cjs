@@ -1,0 +1,17 @@
+const fs=require('fs'),assert=require('assert'),path=require('path');
+const source=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
+const run=(name,input,job)=>new Function('$json','$',source(name))(input,()=>({first:()=>({json:job})}))[0].json;
+const job={company_key:'acmesoftware',company_name:'Acme Software',lookup_token:'fixture',domain:'acmesoftware.com',email:'jobs@acmesoftware.com',poll_count:0};
+let r=run('company-domain-select.js',{organic:[]},job);assert.equal(r.identity_status,'confirmed');
+r=run('company-domain-select.js',{organic:[{link:'https://acmesoftware.com/',title:'Acme Software'},{link:'https://acmesoftware.net/',title:'Acme Software'}]},{...job,domain:null});assert.equal(r.identity_status,'needs_review');
+r=run('company-domain-select.js',{organic:[{link:'https://linkedin.com/company/acme',title:'Acme Software'}]},{...job,domain:null});assert.notEqual(r.identity_status,'confirmed');
+r=run('company-email-extract.js',{organic:[{link:'https://acmesoftware.com/careers',snippet:'Send your CV to jobs@acmesoftware.com. privacy@acmesoftware.com'},{link:'https://unrelated.com/',snippet:'contact@acmesoftware.com'}]},job);assert.equal(r.candidates.length,1);assert.equal(r.candidates[0].origin,'published');assert(r.candidates[0].application_evidence);
+r=run('company-email-extract.js',{organic:[]},job);assert.equal(r.candidates.length,5);assert(r.candidates.every(c=>c.origin==='generated'&&!c.application_evidence));
+r=run('company-email-extract.js',{error:'provider_failure'},job);assert.equal(r.candidates.length,0);
+r=run('company-email-dns.js',{Status:0,Answer:[{type:15,data:'0 .'}]},job);assert(!r.dns_ok);assert.equal(r.local_status,'invalid');
+r=run('company-email-dns.js',{Status:0,Answer:[{type:15,data:'10 mx.acmesoftware.com.'}]},job);assert(r.dns_ok);
+r=run('company-email-verify.js',{statusCode:200,body:{data:{email:job.email,status:'valid',accept_all:true}}},job);assert.equal(r.status,'catch_all');
+r=run('company-email-verify.js',{statusCode:200,body:{data:{email:job.email,status:'valid',smtp_check:true,mx_records:true}}},job);assert.equal(r.status,'valid');
+r=run('company-email-verify.js',{statusCode:200,body:{data:{email:'other@acmesoftware.com',status:'valid'}}},job);assert.notEqual(r.status,'valid');
+r=run('company-email-verify.js',{statusCode:202},{...job,poll_count:2});assert.equal(r.status,'unknown');
+console.log('Company identity, source attribution, guessed-address, DNS and verifier checks passed');

@@ -1,0 +1,4 @@
+import json,subprocess
+c=json.loads(subprocess.check_output(['docker','inspect','n8n-postgres-1']))[0];e=dict(v.split('=',1) for v in c['Config']['Env'] if '=' in v)
+q="SELECT jsonb_build_object('id',j.id,'title',j.title,'instructions_status',j.application_instructions->>'status','route',j.application_instructions->>'route','has_hiring',j.application_instructions->>'email_body' LIKE '%[HIRING]%','has_whatsapp',j.application_instructions->>'email_body' LIKE '%wa.me/%','has_meeting',j.application_instructions->>'email_body' LIKE '%arrange a meeting%','email_status',o.status,'attempts',o.attempt_count) FROM job_opportunities j LEFT JOIN outreach_emails o ON o.job_id=j.id WHERE company ILIKE '%synvora%';"
+print(subprocess.check_output(['docker','exec','n8n-postgres-1','psql','-U',e.get('POSTGRES_USER','postgres'),'-d','rezzen_ai','-At','-c',q],text=True))

@@ -1,0 +1,4 @@
+import json,subprocess
+c=json.loads(subprocess.check_output(['docker','inspect','n8n-postgres-1']))[0];env=dict(v.split('=',1) for v in c['Config']['Env'] if '=' in v)
+q="WITH visible AS(SELECT p.* FROM prospects p WHERE p.business_id=1 AND p.source<>'manual_test' AND NOT EXISTS(SELECT 1 FROM lead_business_exclusions x WHERE x.business_id=p.business_id AND x.match_key=regexp_replace(lower(p.name),'[^[:alnum:]]','','g'))) SELECT jsonb_build_object('total',count(*),'score50plus',count(*) FILTER(WHERE fit_score>=50),'qualified50plus',count(*) FILTER(WHERE fit_score>=50 AND status='qualified'),'discovered50plus',count(*) FILTER(WHERE fit_score>=50 AND status='discovered'),'rejected50plus',count(*) FILTER(WHERE fit_score>=50 AND status='rejected')) FROM visible;"
+print(subprocess.check_output(['docker','exec','n8n-postgres-1','psql','-U',env.get('POSTGRES_USER','postgres'),'-d','universal_lead_engine','-At','-c',q],text=True))

@@ -1,0 +1,12 @@
+const input=$json, b=input.body||{}, h=input.headers||{};
+const allowedOrigin='__BASE_URL__';
+let error='';
+if(h['x-qb-consent']!=='record'||h.origin!==allowedOrigin)error='Open the lead viewer to record consent.';
+else if(!Number.isSafeInteger(b.prospect_id)||b.prospect_id<1)error='Invalid lead.';
+else if(!['granted','withdrawn'].includes(b.action))error='Invalid consent status.';
+else if(!['website_form','phone_call','whatsapp_request','in_person','manual_optout'].includes(b.source))error='Choose a valid source.';
+else if(!['software_intro','demo_pricing','software_updates'].includes(b.scope))error='Choose the agreed purpose.';
+else if(typeof b.evidence!=='string'||b.evidence.trim().length<5||b.evidence.length>2000)error='Provide 5 to 2000 characters of evidence.';
+else if(!Number.isFinite(Date.parse(b.consent_at))||Date.parse(b.consent_at)>Date.now()+300000||Date.parse(b.consent_at)<946684800000)error='Provide a valid date and time.';
+else if(b.action==='granted'&&(b.confirmed!==true||b.source==='manual_optout'))error='Confirm the recipient explicitly agreed.';
+return [{json:{valid:!error,error,prospect_id:error?0:b.prospect_id,action:error?'withdrawn':b.action,at:error?null:new Date(b.consent_at).toISOString(),source:error?'manual_optout':b.source,scope:error?'software_intro':b.scope,evidence:error?'Invalid request':b.evidence.trim()}}];

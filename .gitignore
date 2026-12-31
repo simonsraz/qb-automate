@@ -16,3 +16,5 @@ __pycache__/
 *.log
 *.tmp
 backups/
+.lead-viewer-access.json
+personal-lead-engine/inventory.json

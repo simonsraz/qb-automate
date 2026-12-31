@@ -1,0 +1,18 @@
+const fs=require('fs'),assert=require('assert'),path=require('path');
+const parser=fs.readFileSync(path.join(__dirname,'parse-application-instructions.js'),'utf8');
+const functions=parser.slice(0,parser.lastIndexOf('return $input.all().map'));
+const validate=new Function('$json','$',functions+'\n'+fs.readFileSync(path.join(__dirname,'validate-openai-instructions.js'),'utf8'));
+const profile={version:'fixture',name:'Fixture Applicant',country:'Bangladesh',timezone:'UTC+06:00',github:'https://github.com/example',tools:'n8n and REST APIs',availability:'From January 2, 2027; 00:00 to 23:00 Bangladesh time, except Fridays',project_examples:'an n8n Gmail workflow'};
+const job={id:1,title:'Automation Developer',company:'Fixture',url:'https://community.n8n.io/t/fixture',description_hash:'fixture',applicant_profile:profile,description:'How to Apply\nSend an email to hiring@example.invalid with:\nA short introduction.\nYour automation experience and strongest platforms.\nExamples of workflows you have built.\nGitHub links.\nCountry and time zone.\nYour availability.\nWhy you are interested.\nEmail Subject: Fixture - Automation Developer Application\nInclude the word "ORANGE" in your email.'};
+const extracted={route:'email',application_email:'hiring@example.invalid',email_evidence:'Send an email to hiring@example.invalid',required_subject:'Fixture - Automation Developer Application',subject_evidence:'Email Subject: Fixture - Automation Developer Application',required_fields:['introduction','experience','tools','projects','portfolio','country_timezone','availability','motivation'],special_text:[{text:'ORANGE',evidence:'Include the word "ORANGE" in your email.',placement:'body_end'}],missing_information:[],application_questions:[]};
+const response=r=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(r)}]}]});
+const run=(r,j=job)=>validate(response(r),()=>({first:()=>({json:j})}))[0].json.instructions;
+let out=run(extracted);assert.equal(out.status,'ready');assert.equal(out.subject,extracted.required_subject);assert(out.email_body.includes(profile.github));assert(out.email_body.includes(profile.availability));assert(out.email_body.includes('ORANGE'));assert(!out.email_body.includes('10 years'));
+assert.equal(run({...extracted,application_email:'invented@example.invalid'}).status,'needs_information');
+assert.equal(run({...extracted,required_subject:'Invented subject'}).status,'needs_information');
+assert.equal(run({...extracted,special_text:[{text:'Unpublished phrase',evidence:'Unpublished phrase',placement:'body_end'}]}).status,'needs_information');
+assert.equal(run(extracted,{...job,applicant_profile:{...profile,availability:null}}).status,'needs_information');
+assert.equal(run(extracted,{...job,description:job.description+'\nApplications must be submitted through the employer portal.'}).route,'portal');
+assert.equal(validate({status:'incomplete'},()=>({first:()=>({json:job})}))[0].json.instructions.status,'needs_information');
+assert.equal(validate({status:'completed',output:[{type:'message',content:[{type:'refusal',refusal:'fixture'}]}]},()=>({first:()=>({json:job})}))[0].json.instructions.status,'needs_information');
+console.log('Instruction fixtures passed: exact subject, GitHub, availability, special words, fabricated recipient/subject/text rejection, missing facts, portal, incomplete/refusal');

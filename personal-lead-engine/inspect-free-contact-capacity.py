@@ -1,0 +1,4 @@
+import json,subprocess
+c=json.loads(subprocess.check_output(['docker','inspect','n8n-postgres-1']))[0];env=dict(v.split('=',1) for v in c['Config']['Env'] if '=' in v)
+def sql(q):return subprocess.check_output(['docker','exec','n8n-postgres-1','psql','-U',env.get('POSTGRES_USER','postgres'),'-d','rezzen_ai','-At','-c',q],text=True)
+print(sql("SELECT json_build_object('eligible_descriptions_with_at',count(*)) FROM job_opportunities WHERE ai_score>=75 AND published_at>=now()-interval '30 days' AND ai_reason ~ ' [|] Location eligibility: (potentially_eligible|unknown)$' AND ai_reason NOT LIKE '%Manual application required%' AND contact_email IS NULL AND description LIKE '%@%';SELECT json_build_object('unused_valid_contacts',count(*)) FROM personal_company_emails e WHERE e.status='valid' AND e.checked_at>now()-interval '30 days' AND NOT EXISTS(SELECT 1 FROM outreach_emails WHERE lower(recipient_email)=e.email);"))

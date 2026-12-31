@@ -1,0 +1,6 @@
+import json,subprocess
+c=json.loads(subprocess.check_output(['docker','inspect','n8n-postgres-1']))[0];env=dict(v.split('=',1) for v in c['Config']['Env'] if '=' in v)
+def sql(q,db='universal_lead_engine'):return subprocess.check_output(['docker','exec','n8n-postgres-1','psql','-U',env.get('POSTGRES_USER','postgres'),'-d',db,'-At','-v','ON_ERROR_STOP=1','-c',q],text=True)
+print(sql("SELECT jsonb_build_object('status',status,'n',count(*),'with_phone',count(*) FILTER(WHERE nullif(trim(phone),'') IS NOT NULL),'min_fit',min(fit_score),'max_fit',max(fit_score),'oldest',min(created_at),'newest',max(created_at)) FROM prospects WHERE business_id=1 GROUP BY status;SELECT jsonb_build_object('discovered_score',fit_score,'n',count(*)) FROM prospects WHERE business_id=1 AND status='discovered' GROUP BY fit_score ORDER BY fit_score;"))
+q="SELECT jsonb_build_object('workflow_id',w.id,'workflow',w.name,'active',w.active,'node',n->>'name','code',coalesce(n->'parameters'->>'jsCode',n->'parameters'->>'query')) FROM workflow_entity w CROSS JOIN LATERAL jsonb_array_elements(w.nodes::jsonb)n WHERE w.name NOT ILIKE '%GI-YT%' AND w.nodes::text ILIKE '%prospects%' AND (coalesce(n->'parameters'->>'jsCode','') ILIKE '%discovered%' OR coalesce(n->'parameters'->>'query','') ILIKE '%discovered%')"
+print(sql(q,env.get('POSTGRES_DB','n8n')))

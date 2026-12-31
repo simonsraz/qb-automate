@@ -1,0 +1,1 @@
+const fs=require('fs'); const s=fs.readFileSync('personal-lead-engine/fix-prospeo-domain.sh','utf8'); const expr=s.match(/jsonBody.*?=r"""(.*?)"""/)[1]; const code=expr.slice(3,-2).trim(); new Function('$json','return ('+code+')'); console.log('Expression syntax passed');

@@ -1,0 +1,4 @@
+import json,subprocess
+c=json.loads(subprocess.check_output(['docker','inspect','n8n-postgres-1']))[0];e=dict(v.split('=',1) for v in c['Config']['Env'] if '=' in v)
+def sql(q):return subprocess.check_output(['docker','exec','n8n-postgres-1','psql','-U',e.get('POSTGRES_USER','postgres'),'-d','rezzen_ai','-At','-c',q],text=True)
+print(sql("SELECT json_build_object('id',id,'score',ai_score,'contact_score',contact_score,'status',contact_status,'fresh_job',published_at>=now()-interval '30 days','fresh_verification',verification_checked_at>now()-interval '30 days','manual',ai_reason LIKE '%Manual application required%','location',substring(ai_reason from 'Location eligibility: ([a-z_]+)$'),'has_company_site',NULLIF(company_website,'') IS NOT NULL,'domain_matches',split_part(lower(contact_email),'@',2)=regexp_replace(split_part(regexp_replace(lower(company_website),'^https?://',''),'/',1),'^www[.]','')) FROM job_opportunities WHERE verification_status='valid';"))

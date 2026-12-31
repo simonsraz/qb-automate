@@ -1,0 +1,9 @@
+import json,subprocess
+c=json.loads(subprocess.check_output(['docker','inspect','n8n-postgres-1']))[0];env=dict(v.split('=',1) for v in c['Config']['Env'] if '=' in v)
+def sql(q,db='rezzen_ai'):return subprocess.check_output(['docker','exec','n8n-postgres-1','psql','-U',env.get('POSTGRES_USER','postgres'),'-d',db,'-At','-c',q],text=True)
+print(sql("SELECT json_build_object('source',s.name,'jobs',count(*),'recent',count(*) FILTER(WHERE j.published_at>now()-interval '30 days')) FROM job_opportunities j JOIN job_sources s ON s.id=j.source_id GROUP BY s.name;SELECT json_build_object('evaluation',ai_status,'n',count(*)) FROM job_opportunities GROUP BY ai_status;SELECT json_build_object('directory',identity_status,'n',count(*)) FROM personal_company_directory GROUP BY identity_status;SELECT json_build_object('cached_email',status,'n',count(*)) FROM personal_company_emails GROUP BY status;SELECT json_build_object('today_company_lookups',count(*)) FROM personal_company_lookup_runs WHERE (created_at AT TIME ZONE 'Asia/Dhaka')::date=(now() AT TIME ZONE 'Asia/Dhaka')::date;SELECT json_build_object('today_verifications',count(*)) FROM personal_email_verification_runs WHERE (created_at AT TIME ZONE 'Asia/Dhaka')::date=(now() AT TIME ZONE 'Asia/Dhaka')::date;"))
+for wid in ['o9zQ7eGKL3Q6fmzx','267tuU6TqoURYodO','q0SS4y5kmeCaY96R','SuzR5MAhsH9cyM8f','nt6j5Gjb7e61nWGm']:
+ nodes=json.loads(sql("SELECT nodes FROM workflow_entity WHERE id='"+wid+"'",env.get('POSTGRES_DB','n8n')))
+ for n in nodes:
+  if n['type']=='n8n-nodes-base.scheduleTrigger' or n['name'] in ['Get Qualified Jobs','Claim Company Lookup','Claim Email Verification','Get Pending Jobs'] or (wid=='o9zQ7eGKL3Q6fmzx' and n['name'].startswith('Fetch ')):
+   print(json.dumps({'workflow':wid,'node':n['name'],'parameters':n['parameters']}))

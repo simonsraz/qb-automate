@@ -24,6 +24,10 @@
 - Record update times in Asia/Dhaka using an explicit UTC offset.
 - These notes help reduce repeated discovery; they do not control Codex token accounting or automatic compaction.
 
+## Scope exclusions
+
+- Exclude workflows whose names contain GI-YT from bulk video/link changes unless the user explicitly includes them.
+
 ## Secrets and external actions
 
 - Never copy secret values from `.env` into notes, source files, chat, or tool output. Record variable names and whether values are configured only.
